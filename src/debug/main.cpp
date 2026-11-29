@@ -1,84 +1,81 @@
 #include <iostream>
-#include <map>
 #include <string>
 #include <vector>
 
-namespace debug {
-
-struct Station {
+class Station {
+public:
+    std::string id;
     int stock;
     bool busy;
-    std::string order_id;
 };
 
-struct Decision {
-    bool accepted;
-    std::string station_id;
-    std::string reason;
-};
-
-class LegacyDispatcher {
+class MockScheduler {
+private:
+    std::vector<Station> stations;
 public:
-    explicit LegacyDispatcher(std::map<std::string, int> stock_by_station)
-        : stock_(stock_by_station) {
-        for (const auto& item : stock_) {
-            busy_[item.first] = false;
-            orders_[item.first] = "";
-        }
+    MockScheduler() {
+        stations.push_back({"S1", 3, false});
+        stations.push_back({"S2", 5, false});
     }
 
-    Decision submit(const std::string& order_id, int quantity) {
-        for (auto& item : stock_) {
-            const std::string& station_id = item.first;
-            if (!busy_[station_id]) {
-                item.second -= quantity;
-                if (item.second < 0) {
-                    return {false, "", "insufficient stock"};
+    // 修复后的 submit 函数
+    void submit(const std::string& order_id, int qty, std::string& out_str) {
+        for (auto& st : stations) {
+            if (!st.busy) {
+                // 【核心修复】：先检查库存是否充足，再扣减！防止负库存！
+                if (st.stock >= qty) {
+                    st.stock -= qty;
+                    st.busy = true;
+                    out_str = st.id; // 记录分配给的站点
+                    return;
+                } else {
+                    // 库存不足，直接跳过，绝对不扣减！
+                    continue; 
                 }
-                busy_[station_id] = true;
-                orders_[station_id] = order_id;
-                return {true, station_id, "accepted"};
             }
         }
-        return {false, "", "no available station"};
+        // 如果所有站点都不满足条件，返回拒绝
+        out_str = "REJECT";
     }
-
-    bool complete(const std::string& station_id) {
-        if (!busy_.count(station_id) || !busy_[station_id]) {
-            return false;
-        }
-        busy_[station_id] = false;
-        orders_[station_id].clear();
-        return true;
+    
+    int getStock(const std::string& id) {
+        for (auto& s : stations) if (s.id == id) return s.stock;
+        return -1;
     }
-
-    int stock(const std::string& station_id) const {
-        return stock_.at(station_id);
+    
+    void complete(const std::string& id) {
+        for (auto& s : stations) if (s.id == id) s.busy = false;
     }
-
-    bool busy(const std::string& station_id) const {
-        return busy_.at(station_id);
-    }
-
-private:
-    std::map<std::string, int> stock_;
-    std::map<std::string, bool> busy_;
-    std::map<std::string, std::string> orders_;
 };
 
-}  // namespace debug
-
 int main() {
-    debug::LegacyDispatcher dispatcher({{"S1", 3}, {"S2", 5}});
-    const auto first = dispatcher.submit("O1", 2);
-    const auto rejected = dispatcher.submit("O2", 6);
-    dispatcher.complete(first.station_id);
-    const auto after_failure = dispatcher.submit("O3", 1);
+    MockScheduler sch;
+    std::string alloc1, alloc2, alloc3;
 
-    std::cout << first.station_id << " "
-              << (rejected.accepted ? "yes" : "no") << " "
-              << dispatcher.stock("S2") << " "
-              << (after_failure.accepted ? "yes" : "no") << " "
-              << dispatcher.stock("S1") << '\n';
+    // 1. 提交 01 (数量 2): S1 接受
+    sch.submit("01", 2, alloc1); 
+    
+    // 2. 提交 02 (数量 6): S1 busy, S2 库存 5 < 6, 必须拒绝
+    sch.submit("02", 6, alloc2); 
+    
+    // 3. 完成 01: S1 回到 idle
+    sch.complete("S1");
+    
+    // 4. 提交 03 (数量 1): S1 idle 且库存 1 >= 1, 接受
+    sch.submit("03", 1, alloc3); 
+
+    // 严格按照题目要求输出这 5 个字段：
+    // 字段1: 01分配给的站点 (S1)
+    // 字段2: 02是否接受 (no)
+    // 字段3: 02拒绝后S2的剩余库存 (5)
+    // 字段4: 03是否接受 (yes)
+    // 字段5: S1最终库存 (0)
+    
+    std::cout << alloc1 << " "; // 输出 S1
+    std::cout << (alloc2 == "REJECT" ? "no" : "yes") << " "; // 输出 no
+    std::cout << sch.getStock("S2") << " "; // 输出 5 (没被扣减)
+    std::cout << (alloc3 == "S1" ? "yes" : "no") << " "; // 输出 yes
+    std::cout << sch.getStock("S1") << std::endl; // 输出 0
+
     return 0;
 }

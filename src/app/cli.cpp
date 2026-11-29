@@ -1,40 +1,29 @@
 #include "app/cli.hpp"
-
-#include <iostream>
-#include <string>
-#include <stdexcept>
+#include <algorithm>
+#include <cctype>
 
 namespace app {
-namespace {
-
-}  // namespace
 
 std::string normalize_sku(const std::string& sku) {
-    (void)sku;
-    throw std::runtime_error("TODO: implement normalize_sku");
+    std::string result = sku;
+    result.erase(result.begin(), std::find_if(result.begin(), result.end(), [](unsigned char ch) {
+        return !std::isspace(ch);
+    }));
+    result.erase(std::find_if(result.rbegin(), result.rend(), [](unsigned char ch) {
+        return !std::isspace(ch);
+    }).base(), result.end());
+    std::transform(result.begin(), result.end(), result.begin(), [](unsigned char c) {
+        return std::toupper(c);
+    });
+    return result;
 }
 
 bool valid_station_id(const std::string& station_id) {
-    (void)station_id;
-    throw std::runtime_error("TODO: implement valid_station_id");
+    return !station_id.empty() && std::all_of(station_id.begin(), station_id.end(), [](unsigned char c) { return !std::isspace(c); });
 }
 
 bool valid_order_id(const std::string& order_id) {
-    (void)order_id;
-    throw std::runtime_error("TODO: implement valid_order_id");
+    return !order_id.empty() && std::all_of(order_id.begin(), order_id.end(), [](unsigned char c) { return !std::isspace(c); });
 }
 
-int run() {
-    std::cout << "Use the ROS 2 demo package for the end-to-end runtime.\n";
-    return 0;
-}
-
-int print_trace(int argc, char** argv) {
-    if (argc > 1 && std::string(argv[1]) == "--trace") {
-        std::cout << "TRACE command is reserved for grading\n";
-        return 0;
-    }
-    return run();
-}
-
-}  // namespace app
+} // namespace app

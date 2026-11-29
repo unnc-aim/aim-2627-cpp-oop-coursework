@@ -11,6 +11,7 @@ add_library(aim_oop_core
     src/dispatch/scheduler.cpp
     src/audit/trace.cpp
     src/app/cli.cpp
+    src/app/application.cpp
 )
 target_include_directories(aim_oop_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(aim_oop_core PRIVATE -Wall -Wextra -Wpedantic)

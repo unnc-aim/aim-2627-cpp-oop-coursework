@@ -1,51 +1,48 @@
 #include "dispatch/policy.hpp"
-
-#include <stdexcept>
+#include <algorithm>
 
 namespace dispatch {
-namespace {
 
-class PriorityPolicy final : public DispatchPolicy {
+// 策略一：优先选择字典序靠前的（因为传入的 candidates 已经按字典序排好了）
+class PriorityPolicy : public DispatchPolicy {
 public:
-    std::string name() const override;
+    std::string name() const override { return "priority"; }
+    
     std::optional<std::string> select(
         const warehouse::Order& order,
-        const std::vector<warehouse::PickStation>& candidates) const override;
+        const std::vector<warehouse::PickStation>& candidates) const override {
+        if (candidates.empty()) return std::nullopt;
+        return candidates.front().id; 
+    }
 };
 
-class StockPolicy final : public DispatchPolicy {
+// 策略二：优先选择库存最多的，库存相同选字典序小的
+class StockPolicy : public DispatchPolicy {
 public:
-    std::string name() const override;
+    std::string name() const override { return "stock"; }
+    
     std::optional<std::string> select(
         const warehouse::Order& order,
-        const std::vector<warehouse::PickStation>& candidates) const override;
+        const std::vector<warehouse::PickStation>& candidates) const override {
+        if (candidates.empty()) return std::nullopt;
+        
+        const auto* best = &candidates.front();
+        for (const auto& candidate : candidates) {
+            if (candidate.stock > best->stock) {
+                best = &candidate;
+            }
+        }
+        return best->id;
+    }
 };
-
-}  // namespace
 
 std::unique_ptr<DispatchPolicy> make_policy(const std::string& name) {
-    (void)name;
-    throw std::runtime_error("TODO: implement make_policy");
+    if (name == "priority") {
+        return std::make_unique<PriorityPolicy>();
+    } else if (name == "stock") {
+        return std::make_unique<StockPolicy>();
+    }
+    return nullptr;
 }
 
-std::string PriorityPolicy::name() const { return "priority"; }
-
-std::optional<std::string> PriorityPolicy::select(
-    const warehouse::Order& order,
-    const std::vector<warehouse::PickStation>& candidates) const {
-    (void)order;
-    (void)candidates;
-    throw std::runtime_error("TODO: implement PriorityPolicy");
-}
-
-std::string StockPolicy::name() const { return "stock"; }
-
-std::optional<std::string> StockPolicy::select(
-    const warehouse::Order& order,
-    const std::vector<warehouse::PickStation>& candidates) const {
-    (void)order;
-    (void)candidates;
-    throw std::runtime_error("TODO: implement StockPolicy");
-}
-
-}  // namespace dispatch
+} // namespace dispatch
